@@ -2,3 +2,28 @@
 spring:
   flyway:
     clean-disabled: true
+  kafka:
+    # Unreachable on purpose: most tests never touch Kafka. The Kafka integration test overrides these.
+    bootstrap-servers: localhost:65530
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
+
+app:
+  idempotency:
+    cleanup-cron: "-"
+  outbox:
+    fixed-delay-ms: 3600000
+  reconciliation:
+    cron: "-"
+  security:
+    jwt-secret: test-only-secret-key-with-at-least-32-bytes-0123456789
+    issuer: ledgercore-local
+    dev-token:
+      enabled: true
+  transfer:
+    # Tests drive recovery explicitly; the scheduler must not interfere with in-flight test transfers.
+    recovery-interval-ms: 3600000
+    fault-injection:
+      enabled: true

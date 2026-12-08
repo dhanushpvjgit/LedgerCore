@@ -3,8 +3,10 @@ package dev.dhanush.ledgercore.journal;
 import dev.dhanush.ledgercore.account.Account;
 import dev.dhanush.ledgercore.account.AccountRepository;
 import dev.dhanush.ledgercore.account.AccountType;
+import dev.dhanush.ledgercore.balance.AccountBalanceProjectionService;
 import dev.dhanush.ledgercore.common.BusinessRuleException;
 import dev.dhanush.ledgercore.common.NotFoundException;
+import dev.dhanush.ledgercore.outbox.OutboxService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +19,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +30,8 @@ class JournalPostingServiceTest {
 
     @Mock AccountRepository accounts;
     @Mock JournalEntryRepository entries;
+    @Mock OutboxService outbox;
+    @Mock AccountBalanceProjectionService projection;
     @InjectMocks JournalPostingService service;
 
     private Account cash() { return new Account("CASH-1", "Cash", "EUR", AccountType.ASSET); }
@@ -40,8 +46,8 @@ class JournalPostingServiceTest {
     @Test
     void postsBalancedEntry() {
         Account a = cash(), b = equity();
-        when(accounts.findById(a.getId())).thenReturn(Optional.of(a));
-        when(accounts.findById(b.getId())).thenReturn(Optional.of(b));
+        when(accounts.findByIdForUpdate(a.getId())).thenReturn(Optional.of(a));
+        when(accounts.findByIdForUpdate(b.getId())).thenReturn(Optional.of(b));
         when(entries.save(any(JournalEntry.class))).thenAnswer(i -> i.getArgument(0));
 
         JournalDtos.EntryResponse result = service.post(request(a, "20.00", b, "20.00"), "tester");
@@ -51,16 +57,19 @@ class JournalPostingServiceTest {
         assertEquals("POSTED", result.status());
         assertEquals(PostingDirection.DEBIT, result.lines().get(0).direction());
         assertEquals(PostingDirection.CREDIT, result.lines().get(1).direction());
+        verify(outbox).record(eq("JournalEntry"), any(UUID.class), eq("JournalEntryPosted"), any());
+        verify(projection).apply(any(JournalEntry.class));
     }
 
     @Test
     void rejectsUnbalancedEntry() {
         Account a = cash(), b = equity();
-        when(accounts.findById(a.getId())).thenReturn(Optional.of(a));
-        when(accounts.findById(b.getId())).thenReturn(Optional.of(b));
 
         assertThrows(BusinessRuleException.class, () -> service.post(request(a, "20.00", b, "19.99"), "tester"));
+        verify(accounts, never()).findByIdForUpdate(any());
         verify(entries, never()).save(any());
+        verify(outbox, never()).record(any(), any(), any(), any());
+        verify(projection, never()).apply(any());
     }
 
     @Test
@@ -75,7 +84,8 @@ class JournalPostingServiceTest {
     void rejectsInactiveAccount() {
         Account a = cash(), b = equity();
         a.deactivate();
-        when(accounts.findById(a.getId())).thenReturn(Optional.of(a));
+        when(accounts.findByIdForUpdate(a.getId())).thenReturn(Optional.of(a));
+        when(accounts.findByIdForUpdate(b.getId())).thenReturn(Optional.of(b));
         assertThrows(BusinessRuleException.class, () -> service.post(request(a, "5.00", b, "5.00"), "tester"));
     }
 
@@ -83,8 +93,8 @@ class JournalPostingServiceTest {
     void rejectsMixedCurrencies() {
         Account a = cash();
         Account usd = new Account("EQ-USD", "Equity USD", "USD", AccountType.EQUITY);
-        when(accounts.findById(a.getId())).thenReturn(Optional.of(a));
-        when(accounts.findById(usd.getId())).thenReturn(Optional.of(usd));
+        when(accounts.findByIdForUpdate(a.getId())).thenReturn(Optional.of(a));
+        when(accounts.findByIdForUpdate(usd.getId())).thenReturn(Optional.of(usd));
         assertThrows(BusinessRuleException.class, () -> service.post(request(a, "5.00", usd, "5.00"), "tester"));
     }
 
@@ -97,7 +107,8 @@ class JournalPostingServiceTest {
     @Test
     void rejectsUnknownAccount() {
         Account a = cash(), b = equity();
-        when(accounts.findById(a.getId())).thenReturn(Optional.empty());
+        when(accounts.findByIdForUpdate(a.getId())).thenReturn(Optional.empty());
+        lenient().when(accounts.findByIdForUpdate(b.getId())).thenReturn(Optional.of(b));
         assertThrows(NotFoundException.class, () -> service.post(request(a, "5.00", b, "5.00"), "tester"));
     }
 

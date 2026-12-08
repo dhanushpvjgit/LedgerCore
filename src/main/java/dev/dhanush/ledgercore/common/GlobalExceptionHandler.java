@@ -3,6 +3,9 @@ package dev.dhanush.ledgercore.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -52,6 +55,22 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> integrity(DataIntegrityViolationException e) {
         log.warn("Database integrity violation: {}", e.getMostSpecificCause().getMessage());
         return error(HttpStatus.CONFLICT, "Database constraint violated", Map.of());
+    }
+
+    /** Another writer changed the same row first (optimistic lock). The client should re-read and retry. */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> optimisticLock(ObjectOptimisticLockingFailureException e) {
+        return error(HttpStatus.CONFLICT, "The resource was modified concurrently; re-read it and retry", Map.of());
+    }
+
+    /** Lock timeout or deadlock victim (pessimistic lock). Safe to retry after a short delay. */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ApiError> pessimisticLock(PessimisticLockingFailureException e) {
+        log.warn("Pessimistic lock failure: {}", e.getMostSpecificCause().getMessage());
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+        ApiError body = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(),
+                "The ledger is busy; retry shortly", Map.of());
+        return ResponseEntity.status(status).header(HttpHeaders.RETRY_AFTER, "1").body(body);
     }
 
     private ResponseEntity<ApiError> error(HttpStatus status, String message, Map<String, String> validation) {

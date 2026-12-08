@@ -5,6 +5,10 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * A ledger account. {@code version} enables optimistic locking for metadata changes
+ * (e.g. deactivation); balance-affecting operations use pessimistic row locks instead.
+ */
 @Entity
 @Table(name = "ledger_accounts")
 public class Account extends BaseEntity {
@@ -25,6 +29,10 @@ public class Account extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus status;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -47,6 +55,7 @@ public class Account extends BaseEntity {
     public String getCurrency() { return currency; }
     public AccountType getAccountType() { return accountType; }
     public AccountStatus getStatus() { return status; }
+    public Long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
 
     public void deactivate() {

@@ -47,6 +47,6 @@ public class AccountService {
 
     private AccountDtos.Response map(Account a) {
         return new AccountDtos.Response(a.getId(), a.getAccountCode(), a.getName(), a.getCurrency(),
-                a.getAccountType(), a.getStatus(), a.getCreatedAt());
+                a.getAccountType(), a.getStatus(), a.getVersion(), a.getCreatedAt());
     }
 }
