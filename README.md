@@ -1,18 +1,8 @@
-# LedgerCore: Week 5 snapshot
+# LedgerCore: 
 
 **Author:** Dhanush
 
-A double-entry accounting ledger for Java 21 / Spring Boot 3 / PostgreSQL / Kafka. This archive is the **Week 5** state of the project
-and contains everything from Weeks 1-4.
-
-| Week | Adds |
-|---|---|
-| 1 | Schema, accounts, immutable journal, balanced-entry invariants (Java + PostgreSQL triggers) |
-| 2 | Idempotency keys, pessimistic + optimistic locking, concurrency tests |
-| 3 | Transactional outbox, Kafka relay, idempotent consumer, dead-letter topic |
-| 4 | Saga transfers (reserve, post, confirm), compensation, crash recovery, failure injection |
-| **5** | **JWT security with roles, balance-as-of, statements, balance snapshots, reconciliation** |
-| 6 | Observability, load tests, CI, full docs (next archive) |
+A double-entry accounting ledger for Java 21 / Spring Boot 3 / PostgreSQL / Kafka. This archive is the **Week 5** state of the project.
 
 ## Run
 
